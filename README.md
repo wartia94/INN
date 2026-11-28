@@ -1,36 +1,55 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Negozio codice
 
-## Getting Started
+Sito per vendere licenze commerciali, pacchetti pronti, aggiornamenti e supporto dei miei progetti.
+Il codice dei prodotti resta pubblico con licenza AGPL-3.0.
 
-First, run the development server:
+Stack: Next.js 16 su Vercel, Supabase (account, ordini, licenze), Stripe Checkout, Cloudflare R2 (download con link firmati).
+
+## Modalità di vendita
+
+| `SALES_MODE` | Cosa succede |
+| --- | --- |
+| `waitlist` (predefinita) | Nessun pagamento. Le pagine prodotto raccolgono la lista d'attesa. |
+| `test` | Lista d'attesa più pulsanti di acquisto con Stripe in modalità test. Accetta solo chiavi `sk_test_`. |
+| `live` | Vendite reali. Richiede anche `ALLOW_LIVE_SALES=yes` e una chiave `sk_live_`. Da attivare solo con partita IVA e fatturazione elettronica. |
+
+## Flusso di acquisto
+
+1. Il cliente accede con un link via email (Supabase Auth) e sceglie la licenza.
+2. `/api/checkout` crea una sessione Stripe Checkout con prezzo, prodotto e utente nei metadati.
+3. Il webhook `/api/stripe/webhook` riceve `checkout.session.completed`, salva l'ordine e crea la licenza
+   (una per ordine, con chiave e 12 mesi di aggiornamenti). Su `charge.refunded` revoca la licenza.
+4. Nell'area cliente `/account` compaiono le licenze. `/api/download/[slug]` controlla la licenza
+   e reindirizza a un link R2 firmato che scade in 5 minuti (massimo 20 download al giorno per licenza).
+
+## Avvio in locale
 
 ```bash
+cp .env.example .env.local   # compila le variabili
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm test
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Configurazione
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+1. **Supabase**: crea un progetto, esegui `supabase/migrations/0001_negozio.sql` nell'editor SQL.
+   In Authentication → URL Configuration aggiungi `https://<dominio>/auth/callback` ai Redirect URLs.
+2. **Stripe** (modalità test): copia la chiave segreta di test. Crea un endpoint webhook verso
+   `https://<dominio>/api/stripe/webhook` con gli eventi `checkout.session.completed` e `charge.refunded`
+   e copia il signing secret. In locale: `stripe listen --forward-to localhost:3000/api/stripe/webhook`.
+3. **R2**: crea un bucket privato e un token API con permesso di lettura. Carica i pacchetti con le chiavi
+   indicate in `src/lib/catalog.ts` (ad esempio `turni-di-reparto/latest.zip`).
+4. **Vercel**: importa il repository e imposta le variabili di `.env.example`.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Per provare un acquisto in modalità test usa la carta `4242 4242 4242 4242`, una data futura e un CVC qualsiasi.
 
-## Learn More
+## Catalogo e prezzi
 
-To learn more about Next.js, take a look at the following resources:
+Prodotti, prezzi e descrizioni sono in `src/lib/catalog.ts`. Prezzi in centesimi, IVA esclusa.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Prima di aprire le vendite
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- Partita IVA in regime forfettario e fatturazione elettronica collegata agli ordini.
+- Completare privacy, termini ed EULA della licenza commerciale con i dati del venditore.
+- Rendere pubblici i repository dei prodotti con `LICENSE` (AGPL-3.0) e impostare `repoPublic: true` nel catalogo.

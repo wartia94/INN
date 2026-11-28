@@ -1,26 +1,50 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --bg: #ffffff;
+  --ink: #0d0d0d;
+  --mut: #555555;
+  --line: #e2e2e2;
+  --card: #f6f6f6;
+  --mint: #b8f5d0;
+  --mint-soft: #eafbf1;
 }
-
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+    --bg: #0d0d0d;
+    --ink: #f2f2f2;
+    --mut: #a8a8a8;
+    --line: #2a2a2a;
+    --card: #161616;
+    --mint-soft: #12261b;
   }
 }
 
+@theme inline {
+  --color-bg: var(--bg);
+  --color-ink: var(--ink);
+  --color-mut: var(--mut);
+  --color-line: var(--line);
+  --color-card: var(--card);
+  --color-mint: var(--mint);
+  --color-mint-soft: var(--mint-soft);
+  --font-sans: var(--font-inter);
+  --font-display: var(--font-grotesk);
+}
+
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+}
+
+h1, h2, h3 {
+  font-family: var(--font-grotesk), system-ui, sans-serif;
+  font-weight: 700;
+  line-height: 1.05;
+  text-wrap: balance;
+}
+
+a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
 }
