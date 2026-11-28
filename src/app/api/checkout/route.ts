@@ -1,14 +1,11 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { getUser } from "@/lib/auth";
 import { TIER_INFO, getProduct } from "@/lib/catalog";
 import { checkoutAllowed, siteUrl } from "@/lib/config";
 import { stripe } from "@/lib/stripe";
-import { getUser } from "@/lib/supabase/server";
 
-const schema = z.object({
-  product: z.string().max(64),
-  tier: z.enum(["personale", "commerciale"]),
-});
+const schema = z.object({ product: z.string().max(64), tier: z.enum(["personale", "commerciale"]) });
 
 export async function POST(request: Request) {
   const allowed = checkoutAllowed();
@@ -33,10 +30,7 @@ export async function POST(request: Request) {
         price_data: {
           currency: "eur",
           unit_amount: product.prices[tier],
-          product_data: {
-            name: `${product.name} · ${TIER_INFO[tier].label}`,
-            description: TIER_INFO[tier].summary,
-          },
+          product_data: { name: `${product.name} · ${TIER_INFO[tier].label}`, description: TIER_INFO[tier].summary },
         },
       },
     ],

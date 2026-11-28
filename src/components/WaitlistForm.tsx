@@ -28,7 +28,7 @@ export function WaitlistForm({ product, tier, compact }: Props) {
       setState("done");
     } else {
       setState("error");
-      setMessage((await res?.json().catch(() => null))?.error ?? "Qualcosa è andato storto. Riprova.");
+      setMessage(((await res?.json().catch(() => null)) as { error?: string } | null)?.error ?? "Qualcosa è andato storto. Riprova.");
     }
   }
 

@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Suspense } from "react";
 import { redirect } from "next/navigation";
+import { getUser } from "@/lib/auth";
 import { TIER_INFO, formatEuro, getProduct, isTier } from "@/lib/catalog";
-import { createClient, getUser, supabaseConfigured } from "@/lib/supabase/server";
+import { db } from "@/lib/cf";
 
 export const metadata: Metadata = { title: "Area cliente" };
+export const dynamic = "force-dynamic";
 
 type LicenseRow = {
   id: string;
@@ -14,31 +15,24 @@ type LicenseRow = {
   license_key: string;
   updates_until: string;
   status: string;
-  livemode: boolean;
-  orders: { amount_cents: number; created_at: string } | null;
+  livemode: number;
+  amount_cents: number;
+  ordered_at: string;
 };
 
-export default function AccountPage() {
-  return (
-    <Suspense fallback={<div className="mx-auto max-w-4xl px-5 py-14"><h1 className="text-4xl">Area cliente</h1></div>}>
-      <Account />
-    </Suspense>
-  );
-}
-
-async function Account() {
-  if (!supabaseConfigured()) {
-    return <p className="mx-auto max-w-3xl px-5 py-16 text-mut">L&apos;area cliente non è ancora configurata.</p>;
-  }
+export default async function AccountPage() {
   const user = await getUser();
   if (!user) redirect("/accesso?next=/account");
 
-  const supabase = await createClient();
-  const { data } = await supabase
-    .from("licenses")
-    .select("id, product_slug, tier, license_key, updates_until, status, livemode, orders(amount_cents, created_at)")
-    .order("created_at", { ascending: false });
-  const licenses = (data ?? []) as unknown as LicenseRow[];
+  const { results: licenses } = await db()
+    .prepare(
+      `SELECT l.id, l.product_slug, l.tier, l.license_key, l.updates_until, l.status, l.livemode,
+              o.amount_cents, o.created_at AS ordered_at
+       FROM licenses l JOIN orders o ON o.id = l.order_id
+       WHERE l.user_id = ?1 ORDER BY l.created_at DESC`,
+    )
+    .bind(user.id)
+    .all<LicenseRow>();
   const dateFmt = new Intl.DateTimeFormat("it-IT", { dateStyle: "long" });
 
   return (
@@ -48,7 +42,7 @@ async function Account() {
           <h1 className="text-4xl">Area cliente</h1>
           <p className="mt-2 text-mut">{user.email}</p>
         </div>
-        <form action="/auth/logout" method="post">
+        <form action="/api/auth/logout" method="post">
           <button className="min-h-11 rounded-xl border border-line px-4">Esci</button>
         </form>
       </div>
@@ -63,15 +57,15 @@ async function Account() {
           {licenses.map((l) => {
             const product = getProduct(l.product_slug);
             const active = l.status === "active";
-            const updates = new Date(l.updates_until) > new Date();
+            const until = new Date(l.updates_until);
             return (
               <li key={l.id} className="rounded-2xl bg-card p-6">
                 <div className="flex flex-wrap items-start justify-between gap-4">
                   <div>
                     <h2 className="text-2xl">{product?.name ?? l.product_slug}</h2>
                     <p className="text-sm text-mut">
-                      {isTier(l.tier) ? TIER_INFO[l.tier].label : l.tier}
-                      {l.orders && <> · {formatEuro(l.orders.amount_cents)} · {dateFmt.format(new Date(l.orders.created_at))}</>}
+                      {isTier(l.tier) ? TIER_INFO[l.tier].label : l.tier} · {formatEuro(l.amount_cents)} ·{" "}
+                      {dateFmt.format(new Date(l.ordered_at))}
                       {!l.livemode && <> · <span className="rounded bg-mint px-1 text-[#0d0d0d]">test</span></>}
                     </p>
                   </div>
@@ -85,7 +79,7 @@ async function Account() {
                   <dt className="text-mut">Chiave di licenza</dt>
                   <dd><code className="rounded bg-bg px-2 py-1 font-mono">{l.license_key}</code></dd>
                   <dt className="text-mut">Aggiornamenti</dt>
-                  <dd>{updates ? `fino al ${dateFmt.format(new Date(l.updates_until))}` : `scaduti il ${dateFmt.format(new Date(l.updates_until))}`}</dd>
+                  <dd>{until > new Date() ? `fino al ${dateFmt.format(until)}` : `scaduti il ${dateFmt.format(until)}`}</dd>
                   <dt className="text-mut">Stato</dt>
                   <dd>{active ? "Attiva" : "Revocata (rimborso)"}</dd>
                 </dl>

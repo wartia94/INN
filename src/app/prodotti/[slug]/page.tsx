@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { BuyButton } from "@/components/BuyButton";
 import { WaitlistForm } from "@/components/WaitlistForm";
 import { PRODUCTS, TIER_INFO, formatEuro, getProduct, renewalPrice, type Tier } from "@/lib/catalog";
-import { CONTACT_EMAIL, checkoutAllowed, salesMode } from "@/lib/config";
+import { CONTACT_EMAIL, salesMode } from "@/lib/config";
 
 export function generateStaticParams() {
   return PRODUCTS.map((p) => ({ slug: p.slug }));
@@ -21,7 +21,8 @@ export default async function ProductPage(props: PageProps<"/prodotti/[slug]">) 
   if (!product) notFound();
 
   const mode = salesMode();
-  const canCheckout = checkoutAllowed().ok;
+  // Il controllo vero (chiave Stripe giusta per la modalità) lo fa /api/checkout.
+  const canCheckout = mode !== "waitlist";
   const tiers: Tier[] = ["personale", "commerciale"];
 
   return (

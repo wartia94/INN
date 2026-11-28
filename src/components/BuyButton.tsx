@@ -16,7 +16,7 @@ export function BuyButton({ product, tier, label }: { product: string; tier: "pe
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ product, tier }),
     }).catch(() => null);
-    const data = await res?.json().catch(() => null);
+    const data = (await res?.json().catch(() => null)) as { url?: string; login?: boolean; error?: string } | null;
     if (res?.ok && data?.url) {
       window.location.href = data.url;
       return;

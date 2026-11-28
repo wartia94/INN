@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getProduct } from "@/lib/catalog";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { db } from "@/lib/cf";
 
 const schema = z.object({
   email: z.string().trim().toLowerCase().email().max(254),
@@ -13,24 +13,20 @@ const schema = z.object({
 });
 
 export async function POST(request: Request) {
-  const body = await request.json().catch(() => null);
-  const parsed = schema.safeParse(body);
+  const parsed = schema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
     return NextResponse.json({ error: "Controlla l'email e accetta l'informativa." }, { status: 400 });
   }
-  const { email, product, tier, consent } = parsed.data;
-  if (product && !getProduct(product)) {
-    return NextResponse.json({ error: "Prodotto sconosciuto." }, { status: 400 });
-  }
+  const { email, product, tier } = parsed.data;
+  if (product && !getProduct(product)) return NextResponse.json({ error: "Prodotto sconosciuto." }, { status: 400 });
 
-  const { error } = await createAdminClient()
-    .from("waitlist")
-    .insert({ email, product_slug: product || null, tier: tier || null, consent });
-
-  // 23505 = già iscritto: per non rivelare chi è in lista rispondiamo comunque ok.
-  if (error && error.code !== "23505") {
-    console.error("waitlist insert", error);
-    return NextResponse.json({ error: "Non è stato possibile salvare l'iscrizione. Riprova." }, { status: 500 });
-  }
+  // Se l'email è già in lista per quel prodotto non succede nulla: non riveliamo chi è iscritto.
+  await db()
+    .prepare(
+      `INSERT INTO waitlist (id, email, product_slug, tier, consent) VALUES (?1, ?2, ?3, ?4, 1)
+       ON CONFLICT (email, product_slug) DO NOTHING`,
+    )
+    .bind(crypto.randomUUID(), email, product ?? "", tier ?? null)
+    .run();
   return NextResponse.json({ ok: true });
 }

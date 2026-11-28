@@ -1,6 +1,5 @@
 "use client";
 
-import { createBrowserClient } from "@supabase/ssr";
 import { useState } from "react";
 
 export function LoginForm({ next }: { next: string }) {
@@ -10,11 +9,12 @@ export function LoginForm({ next }: { next: string }) {
     e.preventDefault();
     const email = String(new FormData(e.currentTarget).get("email") ?? "");
     setState("sending");
-    const supabase = createBrowserClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!);
-    const redirect = new URL("/auth/callback", window.location.origin);
-    redirect.searchParams.set("next", next.startsWith("/") && !next.startsWith("//") ? next : "/account");
-    const { error } = await supabase.auth.signInWithOtp({ email, options: { emailRedirectTo: redirect.toString() } });
-    setState(error ? "error" : "sent");
+    const res = await fetch("/api/auth/request", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ email, next }),
+    }).catch(() => null);
+    setState(res?.ok ? "sent" : "error");
   }
 
   if (state === "sent") {

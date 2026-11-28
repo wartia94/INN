@@ -1,0 +1,31 @@
+// Negozio su Cloudflare Workers con OpenNext.
+// Build: "npx opennextjs-cloudflare build" · Deploy: "npx opennextjs-cloudflare deploy"
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "negozio-codice",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+  "services": [
+    { "binding": "WORKER_SELF_REFERENCE", "service": "negozio-codice" }
+  ],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "negozio-codice",
+      "database_id": "09a8649f-e3a1-47f2-87ac-fb8db257ee2f",
+      "migrations_dir": "migrations"
+    }
+  ],
+  // Pacchetti da scaricare. Togli il commento dopo aver attivato R2 e creato il bucket.
+  // "r2_buckets": [{ "binding": "DOWNLOADS", "bucket_name": "negozio-codice-pacchetti" }],
+  //
+  // Email di accesso con Cloudflare Email Service (richiede Workers Paid e un dominio su Cloudflare).
+  // In alternativa imposta il secret RESEND_API_KEY.
+  // "send_email": [{ "name": "EMAIL" }],
+  "observability": { "enabled": true }
+}
